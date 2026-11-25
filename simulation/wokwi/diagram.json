@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "author": "Kelompok 3 - 3A-TNK POLBAN",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_ptt",
+      "top": 60,
+      "left": -150,
+      "attrs": { "color": "red", "label": "PTT Lokal (GPIO13)" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_peer",
+      "top": 150,
+      "left": -150,
+      "attrs": { "color": "blue", "label": "Simulasi Peer TX (GPIO18)" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_tx",
+      "top": -40,
+      "left": 180,
+      "attrs": { "color": "red", "label": "TX" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_tx",
+      "top": 15,
+      "left": 180,
+      "attrs": { "value": "330" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_rx",
+      "top": 40,
+      "left": 240,
+      "attrs": { "color": "green", "label": "RX" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_rx",
+      "top": 95,
+      "left": 240,
+      "attrs": { "value": "330" }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": -70,
+      "left": -140,
+      "attrs": { "volume": "0.3" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "btn_ptt:1.r", "esp:D13", "orange", [] ],
+    [ "btn_ptt:2.r", "esp:GND.2", "black", [] ],
+    [ "btn_peer:1.r", "esp:D18", "blue", [] ],
+    [ "btn_peer:2.r", "esp:GND.2", "black", [] ],
+    [ "esp:D2", "r_tx:1", "red", [] ],
+    [ "r_tx:2", "led_tx:A", "red", [] ],
+    [ "led_tx:C", "esp:GND.1", "black", [] ],
+    [ "esp:D4", "r_rx:1", "green", [] ],
+    [ "r_rx:2", "led_rx:A", "green", [] ],
+    [ "led_rx:C", "esp:GND.1", "black", [] ],
+    [ "esp:D14", "bz1:2", "purple", [] ],
+    [ "bz1:1", "esp:GND.2", "black", [] ]
+  ],
+  "dependencies": {}
+}
