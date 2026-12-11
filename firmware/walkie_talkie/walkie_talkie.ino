@@ -49,6 +49,8 @@ static AudioIn           audioIn;
 static JitterBuffer      jitterBuf;
 static AudioOut          audioOut;
 static PttButton         ptt;
+static PttButton         btnVolUp;
+static PttButton         btnVolDown;
 static Stats             stats;
 
 static TransportEspNow   trEspNow;
@@ -222,7 +224,12 @@ static void printStatus() {
   Serial.printf("Audio     : %d Hz, %d sampel/paket, MIC_SHIFT=%d, VOL=%.2f\n",
                 SAMPLE_RATE, SAMPLES_PER_PACKET, audioIn.getShift(), audioOut.getVolume());
   Serial.println("Perintah  : [m] ganti ESPNOW/UDP & restart | [l] mode loopback | [p] ping | [r] reset stats");
-  Serial.println("            ['[' / ']'] gain mic | ['-' / '+'] volume | [?] status\n");
+  Serial.println("            ['[' / ']'] gain mic | ['-' / '+'] / Vol-/+ (GPIO 21/19) volume | [?] status\n");
+}
+
+static void adjustVolume(float delta) {
+  audioOut.setVolume(audioOut.getVolume() + delta);
+  Serial.printf("VOLUME=%.2f\n", audioOut.getVolume());
 }
 
 static void handleSerialCommands() {
@@ -268,12 +275,10 @@ static void handleSerialCommands() {
         Serial.printf("MIC_SHIFT=%d\n", audioIn.getShift());
         break;
       case '+':
-        audioOut.setVolume(audioOut.getVolume() + 0.05f);
-        Serial.printf("VOLUME=%.2f\n", audioOut.getVolume());
+        adjustVolume(VOLUME_STEP);
         break;
       case '-':
-        audioOut.setVolume(audioOut.getVolume() - 0.05f);
-        Serial.printf("VOLUME=%.2f\n", audioOut.getVolume());
+        adjustVolume(-VOLUME_STEP);
         break;
       case '?':
         printStatus();
@@ -296,6 +301,8 @@ void setup() {
   }
 
   ptt.begin(PIN_PTT, PTT_DEBOUNCE_MS);
+  btnVolUp.begin(PIN_VOL_UP, PTT_DEBOUNCE_MS);
+  btnVolDown.begin(PIN_VOL_DOWN, PTT_DEBOUNCE_MS);
 
   // Ambil ID unik 16-bit dari MAC pabrik ESP32
   uint8_t baseMac[6] = {0};
@@ -356,10 +363,18 @@ void setup() {
 
 void loop() {
   ptt.update();
+  btnVolUp.update();
+  btnVolDown.update();
   if (transport) {
     transport->loop();
   }
   handleSerialCommands();
+  if (btnVolUp.justPressed()) {
+    adjustVolume(VOLUME_STEP);
+  }
+  if (btnVolDown.justPressed()) {
+    adjustVolume(-VOLUME_STEP);
+  }
 
   const uint32_t now = millis();
 

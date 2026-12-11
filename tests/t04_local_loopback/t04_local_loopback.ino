@@ -6,9 +6,10 @@
  * 1. Tahan tombol PTT (GPIO 13) sambil berbicara ke mikrofon INMP441.
  * 2. Suara langsung keluar di speaker MAX98357A (jauhkan mic & speaker agar tidak feedback).
  * 3. Lepas tombol PTT -> speaker langsung hening dan LED TX padam.
- * 4. Gunakan Serial (115200 baud) untuk mencari parameter gain & volume terbaik:
+ * 4. Gunakan tombol Vol+ (GPIO 19) / Vol- (GPIO 21) atau Serial (115200 baud)
+ *    untuk mencari parameter gain & volume terbaik:
  *      '[' / ']' : ubah MIC_SHIFT (makin kecil = mic makin keras)
- *      '-' / '+' : ubah PLAYBACK_VOLUME
+ *      '-' / '+' : ubah PLAYBACK_VOLUME (atau tekan Vol-/Vol+)
  */
 
 #include <Arduino.h>
@@ -21,11 +22,25 @@
 #define PIN_AMP_LRC   26
 #define PIN_AMP_DIN   14
 #define PIN_PTT       13
+#define PIN_VOL_UP    19
+#define PIN_VOL_DOWN  21
 #define PIN_LED_TX     2
 
 #define SAMPLE_RATE         16000
 #define SAMPLES_PER_PACKET  120
 #define MIC_I2S_SLOT        I2S_STD_SLOT_LEFT
+
+constexpr uint32_t DEBOUNCE_MS = 25;
+constexpr float    MIN_VOLUME  = 0.05f;
+constexpr float    MAX_VOLUME  = 0.60f;
+constexpr float    VOLUME_STEP = 0.05f;
+
+struct VolBtn {
+  int      pin;
+  bool     rawLast;
+  bool     pressed;
+  uint32_t lastEdgeMs;
+};
 
 static i2s_chan_handle_t rxChan = nullptr;
 static i2s_chan_handle_t txChan = nullptr;
@@ -38,6 +53,30 @@ static int micShift = 14;
 static float volume = 0.35f;
 static float prevX  = 0.0f;
 static float prevY  = 0.0f;
+static VolBtn btnVolUp   = { PIN_VOL_UP, HIGH, false, 0 };
+static VolBtn btnVolDown = { PIN_VOL_DOWN, HIGH, false, 0 };
+
+static void adjustVolume(float delta) {
+  volume = constrain(volume + delta, MIN_VOLUME, MAX_VOLUME);
+  Serial.printf("VOLUME=%.2f\n", volume);
+}
+
+static bool pollButtonPressed(VolBtn& b) {
+  const uint32_t now = millis();
+  const bool rawHigh = (digitalRead(b.pin) == HIGH);
+  if (rawHigh != b.rawLast) {
+    b.rawLast    = rawHigh;
+    b.lastEdgeMs = now;
+  }
+  if ((now - b.lastEdgeMs) >= DEBOUNCE_MS) {
+    const bool newPressed = !rawHigh;
+    if (newPressed != b.pressed) {
+      b.pressed = newPressed;
+      return b.pressed;
+    }
+  }
+  return false;
+}
 
 static bool initAudio() {
   // RX: I2S0 (INMP441)
@@ -86,6 +125,12 @@ void setup() {
   delay(300);
 
   pinMode(PIN_PTT, INPUT_PULLUP);
+  pinMode(PIN_VOL_UP, INPUT_PULLUP);
+  pinMode(PIN_VOL_DOWN, INPUT_PULLUP);
+  btnVolUp.rawLast   = (digitalRead(PIN_VOL_UP) == HIGH);
+  btnVolUp.pressed   = !btnVolUp.rawLast;
+  btnVolDown.rawLast = (digitalRead(PIN_VOL_DOWN) == HIGH);
+  btnVolDown.pressed = !btnVolDown.rawLast;
   pinMode(PIN_LED_TX, OUTPUT);
   digitalWrite(PIN_LED_TX, LOW);
 
@@ -94,10 +139,17 @@ void setup() {
     Serial.println("ERROR: Gagal inisialisasi I2S0/I2S1!");
     while (true) delay(1000);
   }
-  Serial.println("Tahan PTT untuk loopback. '['/']' atur MIC_SHIFT, '-'/'+' atur volume.");
+  Serial.println("Tahan PTT untuk loopback. '['/']' atur MIC_SHIFT, '-'/'+' atau Vol-/+ (GPIO 21/19) atur volume.");
 }
 
 void loop() {
+  if (pollButtonPressed(btnVolUp)) {
+    adjustVolume(VOLUME_STEP);
+  }
+  if (pollButtonPressed(btnVolDown)) {
+    adjustVolume(-VOLUME_STEP);
+  }
+
   while (Serial.available()) {
     char c = (char)Serial.read();
     if (c == '[' && micShift > 10) {
@@ -107,11 +159,9 @@ void loop() {
       micShift++;
       Serial.printf("MIC_SHIFT=%d\n", micShift);
     } else if (c == '+') {
-      volume = min(0.60f, volume + 0.05f);
-      Serial.printf("VOLUME=%.2f\n", volume);
+      adjustVolume(VOLUME_STEP);
     } else if (c == '-') {
-      volume = max(0.05f, volume - 0.05f);
-      Serial.printf("VOLUME=%.2f\n", volume);
+      adjustVolume(-VOLUME_STEP);
     }
   }
 

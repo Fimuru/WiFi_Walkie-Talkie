@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wiring Diagram Lengkap — Walkie-Talkie ESP32</title>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0f172a;
+        --card: #1e293b;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --border: #334155;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    .container { max-width: 1160px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .subtitle { margin: 3px 0 0; font-size: 0.78rem; color: var(--muted-foreground); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-btn {
+      padding: 6px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card); color: var(--foreground); cursor: pointer;
+    }
+    .filter-btn.active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    }
+    .info-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; font-size: 0.78rem;
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted-foreground); }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+    .canvas-wrap { overflow-x: auto; padding: 10px; }
+    svg { width: 100%; min-width: 980px; height: auto; display: block; user-select: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; font-size: 0.8rem; }
+    .grid h2 { margin: 0 0 8px; font-size: 0.92rem; }
+    .grid ul { margin: 0; padding-left: 18px; color: var(--muted-foreground); }
+    .grid li { margin-bottom: 4px; }
+    .pin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; color: var(--muted-foreground); }
+    .pin-grid strong { color: var(--foreground); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; }
+    .subsystem { transition: opacity 180ms ease; }
+    .dimmed { opacity: 0.16; }
+    .module-card { cursor: pointer; }
+    .wire { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .svg-label { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 12px; }
+    .svg-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    .svg-title { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Wiring Diagram Lengkap — Walkie-Talkie ESP32</h1>
+        <p class="subtitle">
+          Acuan tunggal: <span class="mono">docs/pinout.md</span> &amp; <span class="mono">firmware/walkie_talkie/config.h</span> (berlaku identik untuk Unit A &amp; Unit B)
+        </p>
+      </div>
+      <div id="filters" class="filters">
+        <button data-group="all" class="filter-btn active">Semua</button>
+        <button data-group="power" class="filter-btn">Catu Daya (5V)</button>
+        <button data-group="mic" class="filter-btn">Mic INMP441</button>
+        <button data-group="amp" class="filter-btn">Amp MAX98357A</button>
+        <button data-group="ui" class="filter-btn">PTT, Vol &amp; LED</button>
+      </div>
+    </div>
+
+    <div class="card info-bar">
+      <span id="info-text">
+        <strong>Tips:</strong> Klik filter di atas atau klik modul pada diagram untuk menyorot jalur kabel masing-masing subsistem.
+      </span>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:#ef4444"></span>5V</span>
+        <span class="legend-item"><span class="swatch" style="background:#f97316"></span>3V3</span>
+        <span class="legend-item"><span class="swatch" style="background:#eab308"></span>3.7V Bat</span>
+        <span class="legend-item"><span class="swatch" style="background:#64748b"></span>GND</span>
+        <span class="legend-item"><span class="swatch" style="background:#0ea5e9"></span>I2S0 Mic</span>
+        <span class="legend-item"><span class="swatch" style="background:#a855f7"></span>I2S1 Amp</span>
+        <span class="legend-item"><span class="swatch" style="background:#22c55e"></span>PTT/Vol/LED/Spk</span>
+      </div>
+    </div>
+
+    <div class="card canvas-wrap">
+      <svg id="wiring-svg" viewBox="0 0 1180 715" role="img" aria-label="Wiring Diagram Lengkap Walkie-Talkie ESP32">
+        <!-- COMMON GROUND & 5V RAILS -->
+        <g class="subsystem" data-groups="power mic amp ui">
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 20 655 L 20 210 L 1160 210" />
+          <path class="wire" stroke="#ef4444" stroke-width="2.5" d="M 485 185 L 995 185" />
+          <text x="530" y="177" class="svg-mono" fill="#ef4444" font-weight="700">REL 5V (OUTPUT MT3608)</text>
+          <text x="60" y="203" class="svg-mono" fill="#64748b" font-weight="700">REL GND BERSAMA (COMMON GROUND)</text>
+        </g>
+
+        <!-- POWER SUBSYSTEM WIRES -->
+        <g class="subsystem" data-groups="power">
+          <path class="wire" stroke="#eab308" stroke-width="2.5" d="M 165 82 L 215 82" />
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 165 122 L 215 122" />
+          <path class="wire" stroke="#eab308" stroke-width="2.5" d="M 400 82 L 445 82" />
+          <path class="wire" stroke="#eab308" stroke-width="2.5" d="M 545 82 L 590 82" />
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 400 122 L 590 122" />
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 795 122 L 825 122 L 825 210" />
+          <circle cx="825" cy="210" r="4" fill="#64748b" />
+          <path class="wire" stroke="#ef4444" stroke-width="2.5" d="M 795 82 L 845 82 L 845 185" />
+          <circle cx="845" cy="185" r="4" fill="#ef4444" />
+          <path class="wire" stroke="#ef4444" stroke-width="2.5" d="M 995 145 L 995 185" />
+          <circle cx="995" cy="185" r="4" fill="#ef4444" />
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 1100 102 L 1125 102 L 1125 210" />
+          <circle cx="1125" cy="210" r="4" fill="#64748b" />
+          <path class="wire" stroke="#ef4444" stroke-width="2.5" d="M 485 185 L 485 203 A 7 7 0 0 1 485 217 L 485 260" />
+          <circle cx="485" cy="185" r="4" fill="#ef4444" />
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 665 210 L 665 260" />
+          <circle cx="665" cy="210" r="4" fill="#64748b" />
+        </g>
+
+        <!-- MIC INMP441 WIRES -->
+        <g class="subsystem" data-groups="mic">
+          <path class="wire" stroke="#f97316" stroke-width="2.5" d="M 445 310 L 280 310" />
+          <text x="362" y="303" text-anchor="middle" class="svg-mono" fill="#f97316" font-weight="700">3V3</text>
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 445 345 L 280 345" />
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 280 375 L 335 375 L 335 345" />
+          <circle cx="335" cy="345" r="4" fill="#64748b" />
+          <path class="wire" stroke="#0ea5e9" stroke-width="2.5" d="M 445 405 L 280 405" />
+          <text x="362" y="398" text-anchor="middle" class="svg-mono" fill="#0ea5e9">GPIO 33 → SCK</text>
+          <path class="wire" stroke="#0ea5e9" stroke-width="2.5" d="M 445 435 L 280 435" />
+          <text x="362" y="428" text-anchor="middle" class="svg-mono" fill="#0ea5e9">GPIO 25 → WS</text>
+          <path class="wire" stroke="#0ea5e9" stroke-width="2.5" d="M 280 465 L 445 465" />
+          <text x="362" y="458" text-anchor="middle" class="svg-mono" fill="#0ea5e9">SD → GPIO 32</text>
+        </g>
+
+        <!-- AMP MAX98357A + SPEAKER WIRES -->
+        <g class="subsystem" data-groups="amp">
+          <path class="wire" stroke="#ef4444" stroke-width="2.5" d="M 860 185 L 860 203 A 7 7 0 0 1 860 217 L 860 280" />
+          <circle cx="860" cy="185" r="4" fill="#ef4444" />
+          <path class="wire" stroke="#ef4444" stroke-width="2.2" stroke-dasharray="4 3" d="M 820 310 L 790 310 L 790 245 L 860 245" />
+          <circle cx="860" cy="245" r="4" fill="#ef4444" />
+          <text x="795" y="238" class="svg-mono" fill="#ef4444">GAIN → VIN (3 dB)</text>
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 960 210 L 960 280" />
+          <circle cx="960" cy="210" r="4" fill="#64748b" />
+          <path class="wire" stroke="#a855f7" stroke-width="2.5" d="M 715 375 L 820 375" />
+          <text x="767" y="368" text-anchor="middle" class="svg-mono" fill="#a855f7">GPIO 27</text>
+          <path class="wire" stroke="#a855f7" stroke-width="2.5" d="M 715 410 L 820 410" />
+          <text x="767" y="403" text-anchor="middle" class="svg-mono" fill="#a855f7">GPIO 26</text>
+          <path class="wire" stroke="#a855f7" stroke-width="2.5" d="M 715 445 L 820 445" />
+          <text x="767" y="438" text-anchor="middle" class="svg-mono" fill="#a855f7">GPIO 14</text>
+          <path class="wire" stroke="#22c55e" stroke-width="2.5" d="M 1015 375 L 1060 375" />
+          <path class="wire" stroke="#22c55e" stroke-width="2.5" d="M 1015 425 L 1060 425" />
+        </g>
+
+        <!-- PTT, VOL+/- & LED RX WIRES -->
+        <g class="subsystem" data-groups="ui">
+          <path class="wire" stroke="#22c55e" stroke-width="2.5" d="M 280 550 L 445 550" />
+          <text x="362" y="542" text-anchor="middle" class="svg-mono" fill="#22c55e">GPIO 13 (PULLUP)</text>
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 20 550 L 45 550" />
+          <circle cx="20" cy="550" r="4" fill="#64748b" />
+          <path class="wire" stroke="#22c55e" stroke-width="2.5" d="M 445 645 L 335 645" />
+          <text x="390" y="637" text-anchor="middle" class="svg-mono" fill="#22c55e">GPIO 4</text>
+          <path class="wire" stroke="#22c55e" stroke-width="2.5" d="M 255 645 L 185 645" />
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 85 645 L 20 645" />
+          <circle cx="20" cy="645" r="4" fill="#64748b" />
+          <!-- Volume + & Volume - wires -->
+          <path class="wire" stroke="#22c55e" stroke-width="2.5" d="M 715 505 L 745 505 L 745 575 L 865 575" />
+          <text x="805" y="567" text-anchor="middle" class="svg-mono" fill="#22c55e">GPIO 19</text>
+          <path class="wire" stroke="#22c55e" stroke-width="2.5" d="M 715 555 L 730 555 L 730 650 L 865 650" />
+          <text x="798" y="642" text-anchor="middle" class="svg-mono" fill="#22c55e">GPIO 21</text>
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 1160 210 L 1160 650" />
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 1090 575 L 1160 575" />
+          <circle cx="1160" cy="575" r="4" fill="#64748b" />
+          <path class="wire" stroke="#64748b" stroke-width="2.5" d="M 1090 650 L 1160 650" />
+        </g>
+
+        <!-- 1. Baterai 18650 -->
+        <g class="subsystem module-card" data-groups="power" data-info="Baterai Li-ion 18650 (3,0–4,2 V): wajib lewat TP4056 + MT3608 (5 V), jangan langsung ke pin 5V/VIN ESP32.">
+          <rect x="35" y="52" width="130" height="96" rx="8" fill="var(--background)" stroke="#eab308" stroke-width="2" />
+          <text x="100" y="74" text-anchor="middle" class="svg-title" fill="var(--foreground)">Baterai 18650</text>
+          <text x="100" y="94" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Li-ion 3,7 V</text>
+          <text x="100" y="112" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">(3,0 – 4,2 V)</text>
+          <text x="155" y="86" text-anchor="end" class="svg-mono" fill="#eab308">B+</text>
+          <text x="155" y="126" text-anchor="end" class="svg-mono" fill="#64748b">B-</text>
+        </g>
+
+        <!-- 2. TP4056 + DW01A -->
+        <g class="subsystem module-card" data-groups="power" data-info="TP4056 + Proteksi DW01A: charger USB baterai 18650 sekaligus proteksi over-discharge dan hubung singkat.">
+          <rect x="215" y="45" width="185" height="110" rx="8" fill="var(--background)" stroke="#eab308" stroke-width="2" />
+          <text x="307" y="68" text-anchor="middle" class="svg-title" fill="var(--foreground)">TP4056 + DW01A</text>
+          <text x="307" y="86" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Charger + Proteksi</text>
+          <text x="307" y="142" text-anchor="middle" class="svg-mono" fill="var(--muted-foreground)">USB Charge Port</text>
+          <text x="223" y="86" class="svg-mono" fill="#eab308">B+</text>
+          <text x="223" y="126" class="svg-mono" fill="#64748b">B-</text>
+          <text x="392" y="86" text-anchor="end" class="svg-mono" fill="#eab308">OUT+</text>
+          <text x="392" y="126" text-anchor="end" class="svg-mono" fill="#64748b">OUT-</text>
+        </g>
+
+        <!-- 3. Saklar ON/OFF -->
+        <g class="subsystem module-card" data-groups="power" data-info="Saklar ON/OFF: WAJIB dimatikan saat mencolok USB laptop ke ESP32 agar suplai USB dan boost converter tidak bentrok.">
+          <rect x="445" y="56" width="100" height="52" rx="8" fill="var(--background)" stroke="#eab308" stroke-width="2" />
+          <text x="495" y="79" text-anchor="middle" class="svg-title" fill="var(--foreground)">Saklar</text>
+          <text x="495" y="97" text-anchor="middle" class="svg-mono" fill="#eab308">ON / OFF</text>
+        </g>
+
+        <!-- 4. MT3608 Boost Converter -->
+        <g class="subsystem module-card" data-groups="power" data-info="PERINGATAN WAJIB: Ukur output MT3608 dengan multimeter dan putar trimpot hingga terbaca tepat 5,00 V SEBELUM menyambung ke ESP32!">
+          <rect x="590" y="45" width="205" height="110" rx="8" fill="var(--background)" stroke="#ef4444" stroke-width="2" />
+          <text x="692" y="68" text-anchor="middle" class="svg-title" fill="var(--foreground)">MT3608 Boost</text>
+          <text x="692" y="96" text-anchor="middle" class="svg-mono" fill="#ef4444" font-weight="700">Set Trimpot: 5,00 V</text>
+          <text x="692" y="142" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Ukur dulu sebelum pasang!</text>
+          <text x="598" y="86" class="svg-mono" fill="#eab308">IN+</text>
+          <text x="598" y="126" class="svg-mono" fill="#64748b">IN-</text>
+          <text x="787" y="86" text-anchor="end" class="svg-mono" fill="#ef4444">OUT+</text>
+          <text x="787" y="126" text-anchor="end" class="svg-mono" fill="#64748b">OUT-</text>
+        </g>
+
+        <!-- 5. Kapasitor 470uF / 10V -->
+        <g class="subsystem module-card" data-groups="power" data-info="Kapasitor elektrolit 470 µF / 10 V dipasang paralel di rel 5V–GND sedekat mungkin dengan ESP32 untuk meredam lonjakan arus TX Wi-Fi/ESP-NOW.">
+          <rect x="890" y="55" width="210" height="90" rx="8" fill="var(--background)" stroke="#ef4444" stroke-width="2" />
+          <text x="995" y="80" text-anchor="middle" class="svg-title" fill="var(--foreground)">Kapasitor 470 µF / 10 V</text>
+          <text x="995" y="100" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Elektrolit (dekat ESP32)</text>
+          <text x="995" y="137" text-anchor="middle" class="svg-mono" fill="#ef4444">+ (5V)</text>
+          <text x="1090" y="106" text-anchor="end" class="svg-mono" fill="#64748b">- (GND)</text>
+        </g>
+
+        <!-- 6. ESP32 DevKit (Center) -->
+        <g class="subsystem module-card" data-groups="power mic amp ui" data-info="ESP32 DevKit (15 pin/sisi = 30-pin atau 19 pin/sisi = 38-pin): selalu ikuti label GPIO/VIN/5V di PCB masing-masing; jangan pakai pin flash CLK/SD0–SD3/CMD (GPIO 6–11).">
+          <rect x="445" y="260" width="270" height="430" rx="12" fill="var(--background)" stroke="var(--foreground)" stroke-width="2.2" />
+          <rect x="520" y="272" width="120" height="32" rx="4" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="580" y="292" text-anchor="middle" class="svg-title" fill="var(--foreground)">ESP32 DevKit</text>
+          <text x="580" y="322" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">30-pin (15/sisi) / 38-pin (19/sisi)</text>
+
+          <text x="485" y="277" text-anchor="middle" class="svg-mono" fill="#ef4444" font-weight="700">5V(VIN)</text>
+          <text x="665" y="277" text-anchor="middle" class="svg-mono" fill="#64748b" font-weight="700">GND</text>
+
+          <circle cx="445" cy="310" r="4" fill="#f97316" />
+          <text x="456" y="314" class="svg-mono" fill="#f97316" font-weight="700">3V3</text>
+          <circle cx="445" cy="345" r="4" fill="#64748b" />
+          <text x="456" y="349" class="svg-mono" fill="#64748b" font-weight="700">GND</text>
+          <circle cx="445" cy="405" r="4" fill="#0ea5e9" />
+          <text x="456" y="409" class="svg-mono" fill="#0ea5e9" font-weight="700">GPIO 33 (I2S0 SCK)</text>
+          <circle cx="445" cy="435" r="4" fill="#0ea5e9" />
+          <text x="456" y="439" class="svg-mono" fill="#0ea5e9" font-weight="700">GPIO 25 (I2S0 WS)</text>
+          <circle cx="445" cy="465" r="4" fill="#0ea5e9" />
+          <text x="456" y="469" class="svg-mono" fill="#0ea5e9" font-weight="700">GPIO 32 (I2S0 SD)</text>
+          <circle cx="445" cy="550" r="4" fill="#22c55e" />
+          <text x="456" y="554" class="svg-mono" fill="#22c55e" font-weight="700">GPIO 13 (PTT)</text>
+          <circle cx="445" cy="645" r="4" fill="#22c55e" />
+          <text x="456" y="649" class="svg-mono" fill="#22c55e" font-weight="700">GPIO 4 (LED RX)</text>
+
+          <circle cx="715" cy="375" r="4" fill="#a855f7" />
+          <text x="704" y="379" text-anchor="end" class="svg-mono" fill="#a855f7" font-weight="700">GPIO 27 (I2S1 BCLK)</text>
+          <circle cx="715" cy="410" r="4" fill="#a855f7" />
+          <text x="704" y="414" text-anchor="end" class="svg-mono" fill="#a855f7" font-weight="700">GPIO 26 (I2S1 LRC)</text>
+          <circle cx="715" cy="445" r="4" fill="#a855f7" />
+          <text x="704" y="449" text-anchor="end" class="svg-mono" fill="#a855f7" font-weight="700">GPIO 14 (I2S1 DIN)</text>
+          <circle cx="715" cy="505" r="4" fill="#22c55e" />
+          <text x="704" y="509" text-anchor="end" class="svg-mono" fill="#22c55e" font-weight="700">GPIO 19 (VOL+)</text>
+          <circle cx="715" cy="555" r="4" fill="#22c55e" />
+          <text x="704" y="559" text-anchor="end" class="svg-mono" fill="#22c55e" font-weight="700">GPIO 21 (VOL-)</text>
+
+          <rect x="495" y="585" width="195" height="44" rx="6" fill="var(--card)" stroke="#22c55e" stroke-width="1.5" />
+          <circle cx="515" cy="607" r="6" fill="#3b82f6" />
+          <text x="530" y="603" class="svg-label" fill="var(--foreground)" font-weight="700">LED TX On-Board</text>
+          <text x="530" y="620" class="svg-mono" fill="var(--muted-foreground)">GPIO 2 (internal)</text>
+
+          <rect x="520" y="655" width="120" height="26" rx="4" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="580" y="672" text-anchor="middle" class="svg-mono" fill="var(--muted-foreground)">USB (Upload/Log)</text>
+        </g>
+
+        <!-- 7. INMP441 Mic -->
+        <g class="subsystem module-card" data-groups="mic" data-info="Mikrofon I2S INMP441: VDD WAJIB ke 3V3 (maks. 3,6 V — jangan ke 5 V!). L/R ke GND untuk Left Channel (I2S_STD_SLOT_LEFT).">
+          <rect x="45" y="285" width="235" height="205" rx="8" fill="var(--background)" stroke="#0ea5e9" stroke-width="2" />
+          <text x="140" y="310" text-anchor="middle" class="svg-title" fill="var(--foreground)">INMP441</text>
+          <text x="140" y="328" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Mikrofon I2S (RX)</text>
+          <rect x="60" y="352" width="140" height="46" rx="6" fill="var(--card)" stroke="#f97316" stroke-width="1.2" />
+          <text x="130" y="372" text-anchor="middle" class="svg-label" fill="#f97316" font-weight="700">Wajib 3,3 V!</text>
+          <text x="130" y="389" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Jangan ke 5 V</text>
+
+          <circle cx="280" cy="310" r="4" fill="#f97316" />
+          <text x="270" y="314" text-anchor="end" class="svg-mono" fill="#f97316" font-weight="700">VDD</text>
+          <circle cx="280" cy="345" r="4" fill="#64748b" />
+          <text x="270" y="349" text-anchor="end" class="svg-mono" fill="#64748b" font-weight="700">GND</text>
+          <circle cx="280" cy="375" r="4" fill="#64748b" />
+          <text x="270" y="379" text-anchor="end" class="svg-mono" fill="#64748b" font-weight="700">L/R</text>
+          <circle cx="280" cy="405" r="4" fill="#0ea5e9" />
+          <text x="270" y="409" text-anchor="end" class="svg-mono" fill="#0ea5e9" font-weight="700">SCK</text>
+          <circle cx="280" cy="435" r="4" fill="#0ea5e9" />
+          <text x="270" y="439" text-anchor="end" class="svg-mono" fill="#0ea5e9" font-weight="700">WS</text>
+          <circle cx="280" cy="465" r="4" fill="#0ea5e9" />
+          <text x="270" y="469" text-anchor="end" class="svg-mono" fill="#0ea5e9" font-weight="700">SD</text>
+        </g>
+
+        <!-- 8. Push Button PTT -->
+        <g class="subsystem module-card" data-groups="ui" data-info="Push Button PTT: GPIO 13 memakai INPUT_PULLUP (aktif LOW saat ditekan). Tahan 3 detik saat boot untuk pindah mode ESP-NOW ↔ UDP.">
+          <rect x="45" y="518" width="235" height="64" rx="8" fill="var(--background)" stroke="#22c55e" stroke-width="2" />
+          <text x="162" y="544" text-anchor="middle" class="svg-title" fill="var(--foreground)">Push Button PTT</text>
+          <text x="162" y="564" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Tactile Switch (Aktif LOW)</text>
+          <circle cx="45" cy="550" r="4" fill="#64748b" />
+          <text x="55" y="554" class="svg-mono" fill="#64748b">GND</text>
+          <circle cx="280" cy="550" r="4" fill="#22c55e" />
+          <text x="270" y="554" text-anchor="end" class="svg-mono" fill="#22c55e">PTT</text>
+        </g>
+
+        <!-- 9. LED RX (Opsional) + Resistor 330 Ohm -->
+        <g class="subsystem module-card" data-groups="ui" data-info="LED RX (Opsional): GPIO 4 → Resistor 330 Ω → Anoda LED (+) → Katoda (-) → GND. Jika tidak dipasang, set PIN_LED_RX -1 di config.h.">
+          <rect x="255" y="627" width="80" height="36" rx="6" fill="var(--background)" stroke="#22c55e" stroke-width="1.8" />
+          <text x="295" y="649" text-anchor="middle" class="svg-mono" fill="var(--foreground)" font-weight="700">330 Ω</text>
+          <rect x="85" y="613" width="100" height="64" rx="8" fill="var(--background)" stroke="#22c55e" stroke-width="2" />
+          <circle cx="135" cy="634" r="9" fill="#22c55e" opacity="0.85" />
+          <text x="135" y="660" text-anchor="middle" class="svg-title" fill="var(--foreground)">LED RX</text>
+          <text x="135" y="672" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">(Opsional)</text>
+          <text x="93" y="649" class="svg-mono" fill="#64748b">-</text>
+          <text x="177" y="649" text-anchor="end" class="svg-mono" fill="#22c55e">+</text>
+        </g>
+
+        <!-- 10. MAX98357A Amplifier -->
+        <g class="subsystem module-card" data-groups="amp" data-info="Amplifier I2S MAX98357A: VIN ke 5 V, GAIN ke VIN (3 dB, aman untuk speaker 0,25 W 8 Ω), SD dibiarkan tidak tersambung pada modul breakout.">
+          <rect x="820" y="280" width="195" height="245" rx="8" fill="var(--background)" stroke="#a855f7" stroke-width="2" />
+          <text x="917" y="328" text-anchor="middle" class="svg-title" fill="var(--foreground)">MAX98357A</text>
+          <text x="917" y="346" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Amplifier I2S (TX)</text>
+
+          <text x="860" y="297" text-anchor="middle" class="svg-mono" fill="#ef4444" font-weight="700">VIN</text>
+          <text x="960" y="297" text-anchor="middle" class="svg-mono" fill="#64748b" font-weight="700">GND</text>
+
+          <circle cx="820" cy="310" r="4" fill="#ef4444" />
+          <text x="830" y="314" class="svg-mono" fill="#ef4444">GAIN</text>
+          <circle cx="820" cy="340" r="4" fill="var(--muted-foreground)" />
+          <text x="830" y="344" class="svg-mono" fill="var(--muted-foreground)">SD (NC)</text>
+          <circle cx="820" cy="375" r="4" fill="#a855f7" />
+          <text x="830" y="379" class="svg-mono" fill="#a855f7" font-weight="700">BCLK</text>
+          <circle cx="820" cy="410" r="4" fill="#a855f7" />
+          <text x="830" y="414" class="svg-mono" fill="#a855f7" font-weight="700">LRC</text>
+          <circle cx="820" cy="445" r="4" fill="#a855f7" />
+          <text x="830" y="449" class="svg-mono" fill="#a855f7" font-weight="700">DIN</text>
+          <circle cx="1015" cy="375" r="4" fill="#22c55e" />
+          <text x="1005" y="379" text-anchor="end" class="svg-mono" fill="#22c55e" font-weight="700">OUT+</text>
+          <circle cx="1015" cy="425" r="4" fill="#22c55e" />
+          <text x="1005" y="429" text-anchor="end" class="svg-mono" fill="#22c55e" font-weight="700">OUT-</text>
+
+          <rect x="835" y="472" width="165" height="40" rx="6" fill="var(--card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="917" y="490" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Gain = 3 dB (ke VIN)</text>
+          <text x="917" y="505" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">SD mengambang (breakout)</text>
+        </g>
+
+        <!-- 11. Speaker 0.25 W 8 Ohm -->
+        <g class="subsystem module-card" data-groups="amp" data-info="Speaker 0,25 W 8 Ω: langsung ke OUT+ dan OUT- MAX98357A. Volume awal 0.35 dan bisa diatur 0.05–0.60 lewat tombol Vol+/Vol-.">
+          <rect x="1060" y="348" width="85" height="104" rx="8" fill="var(--background)" stroke="#22c55e" stroke-width="2" />
+          <text x="1102" y="388" text-anchor="middle" class="svg-title" fill="var(--foreground)">Speaker</text>
+          <text x="1102" y="408" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">0,25 W</text>
+          <text x="1102" y="425" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">8 Ω</text>
+          <circle cx="1060" cy="375" r="4" fill="#22c55e" />
+          <text x="1070" y="379" class="svg-mono" fill="#22c55e">+</text>
+          <circle cx="1060" cy="425" r="4" fill="#22c55e" />
+          <text x="1070" y="429" class="svg-mono" fill="#22c55e">-</text>
+        </g>
+
+        <!-- 12. Push Button Vol+ -->
+        <g class="subsystem module-card" data-groups="ui" data-info="Push Button Vol+: GPIO 19 memakai INPUT_PULLUP (aktif LOW saat ditekan) untuk menaikkan volume +0,05 per tekan (maks. aman 0,60).">
+          <rect x="865" y="545" width="225" height="60" rx="8" fill="var(--background)" stroke="#22c55e" stroke-width="2" />
+          <text x="977" y="570" text-anchor="middle" class="svg-title" fill="var(--foreground)">Push Button Vol+</text>
+          <text x="977" y="589" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Naik +0,05 (Aktif LOW)</text>
+          <circle cx="865" cy="575" r="4" fill="#22c55e" />
+          <text x="875" y="579" class="svg-mono" fill="#22c55e">VOL+</text>
+          <circle cx="1090" cy="575" r="4" fill="#64748b" />
+          <text x="1080" y="579" text-anchor="end" class="svg-mono" fill="#64748b">GND</text>
+        </g>
+
+        <!-- 13. Push Button Vol- -->
+        <g class="subsystem module-card" data-groups="ui" data-info="Push Button Vol-: GPIO 21 memakai INPUT_PULLUP (aktif LOW saat ditekan) untuk menurunkan volume -0,05 per tekan (min. 0,05).">
+          <rect x="865" y="620" width="225" height="60" rx="8" fill="var(--background)" stroke="#22c55e" stroke-width="2" />
+          <text x="977" y="645" text-anchor="middle" class="svg-title" fill="var(--foreground)">Push Button Vol-</text>
+          <text x="977" y="664" text-anchor="middle" class="svg-label" fill="var(--muted-foreground)">Turun -0,05 (Aktif LOW)</text>
+          <circle cx="865" cy="650" r="4" fill="#22c55e" />
+          <text x="875" y="654" class="svg-mono" fill="#22c55e">VOL-</text>
+          <circle cx="1090" cy="650" r="4" fill="#64748b" />
+          <text x="1080" y="654" text-anchor="end" class="svg-mono" fill="#64748b">GND</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Checklist Wajib Sebelum Menyalakan</h2>
+        <ul>
+          <li>Putar trimpot <strong>MT3608</strong> sambil diukur multimeter sampai tepat <strong>5,00 V</strong> sebelum kabel masuk ke ESP32.</li>
+          <li><strong>INMP441 VDD</strong> wajib ke pin <strong>3V3</strong> ESP32 (jangan ke rel 5V).</li>
+          <li><strong>MAX98357A GAIN</strong> dihubungkan ke <strong>VIN</strong> (3 dB) agar aman untuk speaker 0,25 W 8 Ω.</li>
+          <li>Semua <strong>GND</strong> harus terhubung dalam satu jalur ground bersama.</li>
+          <li>Matikan <strong>Saklar ON/OFF</strong> baterai saat memprogram lewat USB laptop.</li>
+          <li>Pada board <strong>15 pin/sisi (30-pin)</strong> &amp; <strong>19 pin/sisi (38-pin)</strong>, ikuti label <code>GPIO</code>/<code>VIN</code>/<code>5V</code> di PCB dan biarkan pin <code>CLK</code>/<code>SD0–SD3</code>/<code>CMD</code> kosong.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Ringkasan Pinout ESP32</h2>
+        <div class="pin-grid mono">
+          <span>INMP441 SCK → <strong>GPIO 33</strong></span>
+          <span>MAX98357A BCLK → <strong>GPIO 27</strong></span>
+          <span>INMP441 WS  → <strong>GPIO 25</strong></span>
+          <span>MAX98357A LRC  → <strong>GPIO 26</strong></span>
+          <span>INMP441 SD  → <strong>GPIO 32</strong></span>
+          <span>MAX98357A DIN  → <strong>GPIO 14</strong></span>
+          <span>PTT Button  → <strong>GPIO 13</strong></span>
+          <span>LED TX / RX → <strong>GPIO 2 / 4</strong></span>
+          <span>Vol+ / Vol- → <strong>GPIO 19 / 21</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    const subsystems = document.querySelectorAll('.subsystem');
+    const moduleCards = document.querySelectorAll('.module-card');
+    const infoText = document.getElementById('info-text');
+
+    function setFilter(group) {
+      filterBtns.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.group === group);
+      });
+      subsystems.forEach(el => {
+        if (group === 'all') {
+          el.classList.remove('dimmed');
+          return;
+        }
+        const groups = (el.dataset.groups || '').split(' ');
+        el.classList.toggle('dimmed', !groups.includes(group));
+      });
+    }
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => setFilter(btn.dataset.group));
+    });
+
+    moduleCards.forEach(card => {
+      card.addEventListener('click', () => {
+        if (card.dataset.info) {
+          infoText.textContent = card.dataset.info;
+        }
+        const groups = (card.dataset.groups || '').split(' ');
+        setFilter(groups.length === 1 ? groups[0] : 'all');
+      });
+    });
+  </script>
+</body>
+</html>

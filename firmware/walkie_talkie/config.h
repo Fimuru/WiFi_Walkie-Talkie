@@ -20,6 +20,8 @@ enum TransportMode : uint8_t {
 #define PIN_AMP_DIN   14
 
 #define PIN_PTT       13
+#define PIN_VOL_UP    19
+#define PIN_VOL_DOWN  21
 #define PIN_LED_TX     2
 #define PIN_LED_RX     4   // Set -1 jika LED RX eksternal tidak dipasang
 
@@ -30,7 +32,9 @@ enum TransportMode : uint8_t {
 #define MIC_I2S_SLOT        I2S_STD_SLOT_LEFT  // Ganti ke I2S_STD_SLOT_RIGHT jika mic membaca 0
 #define MIC_SHIFT           14       // int32 -> int16 (makin kecil = makin keras)
 #define PLAYBACK_VOLUME     0.35f    // Dibatasi agar aman untuk speaker 0.25 W 8 Ohm
+#define MIN_SAFE_VOLUME     0.05f
 #define MAX_SAFE_VOLUME     0.60f
+#define VOLUME_STEP         0.05f
 #define JITTER_PREBUFFER    3        // Jumlah paket tunggu sebelum mulai playback (22.5 ms)
 #define JITTER_CAPACITY     16       // Kapasitas total jitter buffer (120 ms)
 

@@ -32,11 +32,12 @@ Semua GPIO di bawah aman dipakai bersamaan dengan Wi-Fi dan ESP-NOW, tidak memak
 | **SD** | Tidak disambung *(modul breakout)* | Modul breakout sudah memiliki pull-up internal. **Jika memakai IC mentah (`MAX98357AETE+T`) di skematik**, hubungkan `SD_MODE#` (pin 4) ke `VDD` melalui resistor pull-up |
 | **OUT+ / OUT-** | Speaker `0,25 W 8 Ω` | Sambungkan langsung ke terminal `+` dan `-` speaker |
 
-### C. Push Button (PTT) & Indikator LED
+### C. Push Button (PTT, Vol+, Vol-) & Indikator LED
 | Komponen | Koneksi | Keterangan |
 | :--- | :--- | :--- |
-| **Push Button (kaki 1)** | `GPIO 13` | Menggunakan internal `INPUT_PULLUP` |
-| **Push Button (kaki 2)** | `GND` | Aktif `LOW` saat ditekan |
+| **Push Button PTT (kaki 1 / kaki 2)** | `GPIO 13` / `GND` | Internal `INPUT_PULLUP` (aktif `LOW`); tahan 3 dtk saat boot untuk ganti ESP-NOW ↔ UDP |
+| **Push Button Vol+ (kaki 1 / kaki 2)** | `GPIO 19` / `GND` | Internal `INPUT_PULLUP` (aktif `LOW`); naikkan volume `+0,05` (maks. `0,60`) |
+| **Push Button Vol- (kaki 1 / kaki 2)** | `GPIO 21` / `GND` | Internal `INPUT_PULLUP` (aktif `LOW`); turunkan volume `-0,05` (min. `0,05`) |
 | **LED TX (on-board)** | `GPIO 2` | Menyala solid saat TX; berkedip cepat jika menekan PTT saat channel sibuk |
 | **LED RX (opsional)** | `GPIO 4` → resistor `330 Ω` → LED → `GND` | Menyala saat menerima audio; atur `PIN_LED_RX -1` di `config.h` jika tidak dipasang |
 

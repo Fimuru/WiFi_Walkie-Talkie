@@ -41,7 +41,7 @@ bool AudioOut::begin(JitterBuffer* jb, Stats* stats) {
 }
 
 void AudioOut::setVolume(float vol) {
-  if (vol < 0.05f) vol = 0.05f;
+  if (vol < MIN_SAFE_VOLUME) vol = MIN_SAFE_VOLUME;
   if (vol > MAX_SAFE_VOLUME) vol = MAX_SAFE_VOLUME;
   volume_ = vol;
 }

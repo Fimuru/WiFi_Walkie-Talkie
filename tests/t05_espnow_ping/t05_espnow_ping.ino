@@ -25,10 +25,12 @@
 #define PIN_LED_TX         2
 #define ESPNOW_CHANNEL     1
 
-constexpr uint16_t TOTAL_PACKETS  = 1000;
-constexpr uint32_t INTERVAL_US    = 7500;   // 7.5 ms (sama dengan paket audio)
-constexpr uint32_t TAIL_WAIT_MS   = 500;
-constexpr uint8_t  PKT_MAGIC      = 0x57;
+constexpr uint16_t TOTAL_PACKETS    = 1000;
+constexpr uint32_t INTERVAL_US      = 7500;   // 7.5 ms (sama dengan paket audio)
+constexpr uint32_t TAIL_WAIT_MS     = 500;
+constexpr uint32_t LIVE_INTERVAL_MS = 500;    // Live ping 2x/detik untuk cek jangkauan
+constexpr uint32_t LIVE_TIMEOUT_MS  = 400;
+constexpr uint8_t  PKT_MAGIC        = 0x57;
 
 enum PingPktType : uint8_t {
   PKT_HELLO = 1,
@@ -66,6 +68,20 @@ static volatile int8_t   rssiMax       = -127;
 static float             rttMs[TOTAL_PACKETS];
 
 static uint32_t lastHelloMs = 0;
+
+// State live ping real-time (padding[0] == 1 membedakan dari benchmark)
+static bool              liveEnabled      = true;
+static volatile bool     liveWaiting      = false;
+static volatile uint16_t liveSeq          = 0;
+static volatile bool     liveGotPong      = false;
+static volatile float    livePongRttMs    = 0.0f;
+static volatile int8_t   livePongRssi     = 0;
+static volatile int8_t   livePongPeerRssi = 0;
+static uint32_t          liveTxMs         = 0;
+static uint32_t          liveSent         = 0;
+static uint32_t          liveAcked        = 0;
+static uint32_t          lastLivePongMs   = 0;
+static uint32_t          ledPulseUntilMs  = 0;
 
 static void registerPeerIfNeeded(const uint8_t* mac) {
   if (esp_now_is_peer_exist(mac)) return;
@@ -121,7 +137,14 @@ static void onEspNowRecv(const esp_now_recv_info_t* info, const uint8_t* data, i
     const float rtt = (float)(nowUs - pkt->tx_us) / 1000.0f;
 
     portENTER_CRITICAL(&mux);
-    if (benchActive && rxCount < TOTAL_PACKETS) {
+    if (pkt->padding[0] == 1) {
+      if (liveWaiting && pkt->seq == liveSeq) {
+        liveGotPong      = true;
+        livePongRttMs    = rtt;
+        livePongRssi     = rssi;
+        livePongPeerRssi = pkt->echo_rssi;
+      }
+    } else if (benchActive && rxCount < TOTAL_PACKETS) {
       rttMs[rxCount] = rtt;
       rxCount++;
       rssiSum += rssi;
@@ -137,6 +160,8 @@ static void runBenchmark() {
   portENTER_CRITICAL(&mux);
   const bool ready = peerReady;
   memcpy(target, peerMac, 6);
+  liveWaiting = false;
+  liveGotPong = false;
   rxCount  = 0;
   txCbFail = 0;
   rssiSum  = 0;
@@ -244,7 +269,8 @@ void setup() {
   Serial.printf("MAC : %02X:%02X:%02X:%02X:%02X:%02X (ID=0x%04X, ch=%d)\n",
                 myMac[0], myMac[1], myMac[2], myMac[3], myMac[4], myMac[5],
                 myId, ESPNOW_CHANNEL);
-  Serial.println("Menunggu peer... Ketik 's' atau tekan PTT untuk mulai uji 1000 paket.");
+  Serial.println("Menunggu peer... Live ping otomatis aktif saat peer ketemu.");
+  Serial.println("Perintah: [s]/PTT = benchmark 1000 paket | [r] = jeda/lanjut live | [c] = reset counter");
 }
 
 void loop() {
@@ -269,10 +295,90 @@ void loop() {
     esp_now_send(BROADCAST_MAC, (const uint8_t*)&hello, 8);
   }
 
+  // Proses hasil live ping real-time
+  bool gotPong = false;
+  float rtt = 0.0f;
+  int8_t localRssi = 0, peerRssi = 0;
+  uint16_t seqNow = 0;
+  portENTER_CRITICAL(&mux);
+  if (liveGotPong) {
+    gotPong     = true;
+    liveGotPong = false;
+    liveWaiting = false;
+    rtt         = livePongRttMs;
+    localRssi   = livePongRssi;
+    peerRssi    = livePongPeerRssi;
+    seqNow      = liveSeq;
+  }
+  portEXIT_CRITICAL(&mux);
+
+  if (gotPong) {
+    liveAcked++;
+    lastLivePongMs = now;
+    ledPulseUntilMs = now + 80;
+    float lossPct = liveSent ? 100.0f * (float)(liveSent - liveAcked) / (float)liveSent : 0.0f;
+    Serial.printf("[LIVE] #%u OK | RTT=%.2f ms | RSSI=%d dBm (peer=%d dBm) | loss=%.1f%%\n",
+                  seqNow, rtt, (int)localRssi, (int)peerRssi, lossPct);
+  } else if (liveWaiting && (now - liveTxMs >= LIVE_TIMEOUT_MS)) {
+    portENTER_CRITICAL(&mux);
+    liveWaiting = false;
+    seqNow = liveSeq;
+    portEXIT_CRITICAL(&mux);
+    float lossPct = liveSent ? 100.0f * (float)(liveSent - liveAcked) / (float)liveSent : 0.0f;
+    const bool linkLost = (lastLivePongMs > 0) && (now - lastLivePongMs >= 2000);
+    Serial.printf("[LIVE] #%u TIMEOUT | loss=%.1f%%%s\n",
+                  seqNow, lossPct, linkLost ? " | LINK PUTUS (>2 dtk)" : "");
+  }
+
+  if (liveEnabled && peerReady && !liveWaiting && (now - liveTxMs >= LIVE_INTERVAL_MS)) {
+    uint8_t target[6];
+    portENTER_CRITICAL(&mux);
+    memcpy(target, peerMac, 6);
+    uint16_t nextSeq = ++liveSeq;
+    liveWaiting = true;
+    liveGotPong = false;
+    portEXIT_CRITICAL(&mux);
+
+    liveTxMs = now;
+    liveSent++;
+
+    PingPacket ping = {};
+    ping.magic      = PKT_MAGIC;
+    ping.type       = PKT_PING;
+    ping.seq        = nextSeq;
+    ping.sender_id  = myId;
+    ping.len        = 240;
+    ping.padding[0] = 1;
+    ping.tx_us      = esp_timer_get_time();
+    if (esp_now_send(target, (const uint8_t*)&ping, sizeof(ping)) != ESP_OK) {
+      portENTER_CRITICAL(&mux);
+      liveWaiting = false;
+      portEXIT_CRITICAL(&mux);
+      float lossPct = 100.0f * (float)(liveSent - liveAcked) / (float)liveSent;
+      Serial.printf("[LIVE] #%u TX FAIL | loss=%.1f%%\n", nextSeq, lossPct);
+    }
+  }
+
+  digitalWrite(PIN_LED_TX, (now < ledPulseUntilMs) ? HIGH : LOW);
+
   bool trigger = false;
   while (Serial.available()) {
     char c = (char)Serial.read();
-    if (c == 's' || c == 'S') trigger = true;
+    if (c == 's' || c == 'S') {
+      trigger = true;
+    } else if (c == 'r' || c == 'R') {
+      liveEnabled = !liveEnabled;
+      portENTER_CRITICAL(&mux);
+      liveWaiting = false;
+      liveGotPong = false;
+      portEXIT_CRITICAL(&mux);
+      Serial.printf("[LIVE] Real-time ping %s\n", liveEnabled ? "AKTIF" : "JEDA");
+    } else if (c == 'c' || c == 'C') {
+      liveSent = 0;
+      liveAcked = 0;
+      lastLivePongMs = 0;
+      Serial.println("[LIVE] Counter loss direset.");
+    }
   }
   if (digitalRead(PIN_PTT) == LOW) {
     delay(40);

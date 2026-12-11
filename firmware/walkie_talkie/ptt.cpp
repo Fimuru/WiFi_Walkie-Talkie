@@ -4,6 +4,7 @@
 void PttButton::begin(int pin, uint32_t debounceMs) {
   pin_        = pin;
   debounceMs_ = debounceMs;
+  if (pin_ < 0) return;
   pinMode(pin_, INPUT_PULLUP);
   rawLast_    = (digitalRead(pin_) == HIGH);
   pressed_    = !rawLast_;
@@ -14,6 +15,7 @@ void PttButton::begin(int pin, uint32_t debounceMs) {
 void PttButton::update() {
   justPressed_  = false;
   justReleased_ = false;
+  if (pin_ < 0) return;
 
   const uint32_t now = millis();
   const bool rawHigh = (digitalRead(pin_) == HIGH);
@@ -41,7 +43,7 @@ uint32_t PttButton::heldMs() const {
 }
 
 bool PttButton::checkBootHold(uint32_t holdMs, int ledPin) {
-  if (digitalRead(pin_) != LOW) {
+  if (pin_ < 0 || digitalRead(pin_) != LOW) {
     return false;
   }
 
